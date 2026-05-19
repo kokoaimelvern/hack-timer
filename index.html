@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HACK TIMER // Password Crack Simulator</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --red: #ff003c;
+            --green: #00ff9d;
+            --yellow: #ffd60a;
+            --blue: #3a86ff;
+            --purple: #b537f2;
+        }
+        body {
+            background: #000;
+            color: #fff;
+            font-family: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+            min-height: 100vh;
+            overflow-x: hidden;
+            padding: 20px 16px;
+        }
+        body.shake { animation: shake 0.5s; }
+        @keyframes shake {
+            0%,100% { transform: translate(0,0); }
+            10% { transform: translate(-4px,2px); }
+            20% { transform: translate(4px,-2px); }
+            30% { transform: translate(-3px,3px); }
+            40% { transform: translate(3px,-3px); }
+            50% { transform: translate(-2px,1px); }
+            60% { transform: translate(2px,-1px); }
+            70% { transform: translate(-1px,2px); }
+            80% { transform: translate(1px,-2px); }
+            90% { transform: translate(-1px,1px); }
+        }
+        body.danger-flash::before {
+            content: '';
+            position: fixed; inset: 0;
+            background: radial-gradient(circle, transparent 30%, rgba(255,0,60,0.25));
+            pointer-events: none;
+            z-index: 9999;
+            animation: flash 0.6s;
+        }
+        @keyframes flash {
+            0%,100% { opacity: 0; }
+            50% { opacity: 1; }
+        }
+        .scanline {
+            position: fixed; inset: 0;
+            pointer-events: none;
+            background: linear-gradient(transparent 50%, rgba(255,255,255,0.015) 50%);
+            background-size: 100% 4px;
+            z-index: 100;
+        }
+        canvas.bg {
+            position: fixed; inset: 0;
+            z-index: -1;
+            opacity: 0.08;
+        }
+
+        .container {
+            max-width: 960px;
+            margin: 0 auto;
+            position: relative;
+        }
+        .terminal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border: 1px solid #1f1f1f;
+            background: rgba(20,20,20,0.6);
+            padding: 10px 16px;
+            border-radius: 6px 6px 0 0;
+            font-size: 11px;
+            color: #666;
+            letter-spacing: 2px;
+        }
+        .terminal-header .dots { display: flex; gap: 6px; }
+        .terminal-header .dot { width: 10px; height: 10px; border-radius: 50%; }
+        .terminal-header .dot:nth-child(1) { background: #ff5f56; }
+        .terminal-header .dot:nth-child(2) { background: #ffbd2e; }
+        .terminal-header .dot:nth-child(3) { background: #27c93f; }
+        .terminal-header .status {
+            color: var(--green);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .terminal-header .status .blink {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            background: var(--green);
+            animation: blink 1s infinite;
+        }
+        @keyframes blink {
+            0%,50% { opacity: 1; }
+            51%,100% { opacity: 0.3; }
+        }
+
+        .hero {
+            background: linear-gradient(180deg, #0a0a0a, #050505);
+            border: 1px solid #1f1f1f;
+            border-top: none;
+            padding: 32px 24px 24px;
+            text-align: center;
+            border-radius: 0 0 6px 6px;
+            margin-bottom: 24px;
+            position: relative;
+            overflow: hidden;
+        }
+        .hero::after {
+            content: '';
+            position: absolute;
+            top: 0; left: -100%;
+            width: 100%; height: 1px;
+            background: linear-gradient(90deg, transparent, var(--red), transparent);
+            animation: scan 4s linear infinite;
+        }
+        @keyframes scan {
+            0% { left: -100%; }
+            100% { left: 100%; }
+        }
+        h1 {
+            font-size: 64px;
+            font-weight: 900;
+            letter-spacing: -2px;
+            line-height: 1;
+            margin-bottom: 12px;
+            position: relative;
+            display: inline-block;
+        }
+        h1.glitch {
+            text-shadow: 2px 0 var(--red), -2px 0 var(--blue);
+            animation: glitch 0.3s infinite;
+        }
+        @keyframes glitch {
+            0%,100% { transform: translate(0); text-shadow: 2px 0 var(--red), -2px 0 var(--blue); }
+            25% { transform: translate(-2px,1px); text-shadow: -2px 0 var(--red), 2px 0 var(--blue); }
+            50% { transform: translate(2px,-1px); text-shadow: 2px 0 var(--green), -2px 0 var(--red); }
+            75% { transform: translate(-1px,2px); }
+        }
+        h1 span.bracket { color: var(--red); }
+        h1 span.main {
+            background: linear-gradient(135deg, var(--red), var(--purple), var(--blue));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .tagline {
+            font-size: 12px;
+            color: #555;
+            letter-spacing: 4px;
+        }
+        .tagline .cursor {
+            animation: blink-cursor 1s infinite;
+        }
+        @keyframes blink-cursor {
+            0%,50% { opacity: 1; }
+            51%,100% { opacity: 0; }
+        }
+
+        /* Lock icon */
+        .lock-stage {
+            display: flex;
+            justify-content: center;
+            margin: 18px 0 4px;
+        }
+        .lock {
+            font-size: 48px;
+            transition: all 0.4s;
+            display: inline-block;
+        }
+        .lock.cracked {
+            animation: lockBreak 0.6s forwards;
+        }
+        @keyframes lockBreak {
+            0% { transform: scale(1) rotate(0); }
+            30% { transform: scale(1.3) rotate(-15deg); }
+            60% { transform: scale(0.9) rotate(20deg) translateY(-10px); }
+            100% { transform: scale(1.1) rotate(5deg); }
+        }
+
+        /* Input */
+        .input-section {
+            background: #0a0a0a;
+            border: 1px solid #1f1f1f;
+            border-radius: 8px;
+            padding: 24px;
+            margin-bottom: 20px;
+            position: relative;
+        }
+        .input-section.live {
+            border-color: var(--red);
+            box-shadow: 0 0 30px rgba(255,0,60,0.2);
+        }
+        .label {
+            font-size: 10px;
+            color: var(--red);
+            letter-spacing: 3px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .label::before {
+            content: '';
+            width: 6px; height: 6px;
+            background: var(--red);
+            border-radius: 50%;
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0%,100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.5); opacity: 0.5; }
+        }
+        .input-wrap {
+            position: relative;
+            margin-bottom: 14px;
+        }
+        #passwordInput {
+            width: 100%;
+            background: #000;
+            border: 1px solid #222;
+            border-radius: 6px;
+            padding: 20px 60px 20px 20px;
+            color: #fff;
+            font-size: 24px;
+            font-family: 'JetBrains Mono', monospace;
+            letter-spacing: 3px;
+            outline: none;
+            transition: all 0.2s;
+        }
+        #passwordInput:focus {
+            border-color: var(--red);
+            box-shadow: 0 0 20px rgba(255,0,60,0.3);
+        }
+        #passwordInput::placeholder { color: #2a2a2a; letter-spacing: 2px; }
+        .eye-btn {
+            position: absolute;
+            right: 14px; top: 50%;
+            transform: translateY(-50%);
+            background: transparent;
+            border: none;
+            color: #555;
+            font-size: 22px;
+            cursor: pointer;
+        }
+        .eye-btn:hover { color: #fff; }
+
+        .quick-row {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .quick {
+            background: #111;
+            border: 1px solid #222;
+            color: #888;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 11px;
+            cursor: pointer;
+            font-family: 'JetBrains Mono', monospace;
+            transition: all 0.15s;
+        }
+        .quick:hover { background: #1a1a1a; color: #fff; }
+        .quick.primary {
+            background: var(--red);
+            color: #000;
+            border-color: var(--red);
+            font-weight: 800;
+        }
+        .quick.primary:hover { background: #ff1f56; }
+
+        /* Big verdict */
+        .verdict {
+            background: #0a0a0a;
+            border: 1px solid #1f1f1f;
+            border-radius: 8px;
+            padding: 32px 24px;
+            margin-bottom: 20px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+        .verdict-bar {
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 4px;
+            background: var(--accent, #333);
+            box-shadow: 0 0 20px var(--accent, #333);
+            transition: all 0.4s;
+        }
+        .verdict-label {
+            font-size: 10px;
+            color: #555;
+            letter-spacing: 4px;
+            margin-bottom: 10px;
+        }
+        .verdict-time {
+            font-size: 64px;
+            font-weight: 900;
+            color: var(--accent, #555);
+            line-height: 1;
+            letter-spacing: -2px;
+            transition: color 0.3s;
+        }
+        .verdict-time.huge {
+            font-size: 76px;
+        }
+        .verdict-sub {
+            font-size: 13px;
+            color: #777;
+            margin-top: 12px;
+            letter-spacing: 1px;
+        }
+        .verdict-stamp {
+            margin-top: 18px;
+            display: inline-block;
+            padding: 8px 24px;
+            border: 2px solid var(--accent, #333);
+            color: var(--accent, #333);
+            font-size: 14px;
+            font-weight: 900;
+            letter-spacing: 4px;
+            transform: rotate(-3deg);
+            background: rgba(0,0,0,0.5);
+            box-shadow: 0 0 30px var(--accent, transparent);
+        }
+
+        /* Terminal hacker section */
+        .terminal {
+            background: #000;
+            border: 1px solid #1f1f1f;
+            border-radius: 8px;
+            padding: 0;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+        .terminal-bar {
+            background: #0a0a0a;
+            padding: 8px 14px;
+            border-bottom: 1px solid #1a1a1a;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 11px;
+            color: #555;
+        }
+        .terminal-bar .live-dot {
+            display: inline-block;
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            background: var(--red);
+            margin-right: 6px;
+            animation: blink 0.8s infinite;
+        }
+        .terminal-body {
+            padding: 16px;
+            font-size: 13px;
+            line-height: 1.7;
+            min-height: 200px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .term-line {
+            color: #00ff9d;
+            opacity: 0;
+            transform: translateX(-10px);
+        }
+        .term-line.show {
+            opacity: 1;
+            transform: translateX(0);
+            transition: all 0.2s;
+        }
+        .term-line .prompt { color: var(--red); }
+        .term-line .info { color: var(--yellow); }
+        .term-line .ok { color: var(--green); }
+        .term-line .fail { color: var(--red); }
+        .term-line .meta { color: #666; }
+
+        .crack-display {
+            background: #000;
+            padding: 24px;
+            border-radius: 6px;
+            margin: 12px 0;
+            text-align: center;
+            border: 1px dashed #222;
+        }
+        .crack-target-label {
+            font-size: 10px;
+            color: #555;
+            letter-spacing: 3px;
+            margin-bottom: 8px;
+        }
+        .crack-target {
+            font-size: 32px;
+            font-weight: 700;
+            letter-spacing: 4px;
+            min-height: 40px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .crack-target .ch {
+            display: inline-block;
+            color: var(--red);
+            transition: color 0.3s;
+        }
+        .crack-target .ch.solved {
+            color: var(--green);
+            text-shadow: 0 0 10px var(--green);
+        }
+        .crack-progress {
+            margin-top: 14px;
+            font-size: 11px;
+            color: #555;
+            letter-spacing: 2px;
+        }
+        .crack-progress .num { color: var(--yellow); }
+
+        /* Breakdown */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .card {
+            background: #0a0a0a;
+            border: 1px solid #1f1f1f;
+            border-radius: 8px;
+            padding: 18px;
+        }
+        .card-title {
+            font-size: 10px;
+            color: #666;
+            letter-spacing: 3px;
+            margin-bottom: 12px;
+        }
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            font-size: 13px;
+            border-bottom: 1px dashed #1a1a1a;
+        }
+        .stat-row:last-child { border-bottom: none; }
+        .stat-row .k { color: #666; }
+        .stat-row .v { color: #fff; font-weight: 700; }
+        .stat-row .v.red { color: var(--red); }
+        .stat-row .v.green { color: var(--green); }
+        .stat-row .v.yellow { color: var(--yellow); }
+
+        .pool-chips {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 6px;
+            margin-top: 10px;
+        }
+        .chip {
+            background: #050505;
+            border: 1px solid #1a1a1a;
+            border-radius: 6px;
+            padding: 10px 8px;
+            text-align: center;
+            font-size: 10px;
+            color: #333;
+            transition: all 0.3s;
+        }
+        .chip.on {
+            border-color: var(--green);
+            color: var(--green);
+            background: rgba(0,255,157,0.05);
+            box-shadow: 0 0 10px rgba(0,255,157,0.1);
+        }
+        .chip .num {
+            display: block;
+            font-size: 16px;
+            font-weight: 800;
+            margin-top: 2px;
+        }
+
+        .formula-box {
+            background: #000;
+            border: 1px dashed #2a2a2a;
+            border-radius: 6px;
+            padding: 14px;
+            margin-top: 12px;
+            font-size: 13px;
+            text-align: center;
+            color: #888;
+            font-family: 'JetBrains Mono', monospace;
+            letter-spacing: 1px;
+        }
+        .formula-box .pool { color: var(--blue); }
+        .formula-box .len { color: var(--yellow); }
+        .formula-box .speed { color: var(--purple); }
+        .formula-box .result { color: var(--red); font-weight: 800; }
+
+        /* Attackers */
+        .attackers {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-top: 12px;
+        }
+        .attacker {
+            background: #050505;
+            border: 1px solid #1a1a1a;
+            border-radius: 6px;
+            padding: 12px 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: center;
+        }
+        .attacker:hover { border-color: #333; transform: translateY(-2px); }
+        .attacker.selected {
+            border-color: var(--red);
+            background: rgba(255,0,60,0.05);
+            box-shadow: 0 0 20px rgba(255,0,60,0.15);
+        }
+        .attacker-icon {
+            font-size: 22px;
+            margin-bottom: 6px;
+        }
+        .attacker-name {
+            font-size: 10px;
+            color: #888;
+            letter-spacing: 1px;
+            margin-bottom: 4px;
+        }
+        .attacker-speed {
+            font-size: 12px;
+            font-weight: 800;
+            color: #fff;
+        }
+        .attacker-hw {
+            font-size: 9px;
+            color: #444;
+            margin-top: 3px;
+        }
+
+        /* Warning */
+        .warning {
+            background: linear-gradient(135deg, rgba(255,0,60,0.15), rgba(181,55,242,0.15));
+            border: 1px solid var(--red);
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 20px;
+            display: none;
+            position: relative;
+            overflow: hidden;
+        }
+        .warning.show { display: block; animation: slideIn 0.3s; }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .warning::before {
+            content: '⚠';
+            position: absolute;
+            right: -10px; top: -10px;
+            font-size: 80px;
+            opacity: 0.1;
+        }
+        .warning-title {
+            font-size: 11px;
+            color: var(--red);
+            letter-spacing: 3px;
+            margin-bottom: 6px;
+            font-weight: 900;
+        }
+        .warning-text {
+            font-size: 13px;
+            color: #fff;
+            line-height: 1.5;
+            font-family: -apple-system, sans-serif;
+        }
+
+        .footer {
+            text-align: center;
+            color: #2a2a2a;
+            font-size: 11px;
+            margin-top: 24px;
+            letter-spacing: 2px;
+        }
+        .footer .accent { color: var(--red); }
+
+        @media (max-width: 600px) {
+            h1 { font-size: 42px; }
+            .verdict-time { font-size: 44px; }
+            .verdict-time.huge { font-size: 50px; }
+            .grid { grid-template-columns: 1fr; }
+            .attackers { grid-template-columns: 1fr; }
+            .crack-target { font-size: 22px; letter-spacing: 2px; }
+        }
+    </style>
+</head>
+<body>
+    <canvas class="bg" id="matrix"></canvas>
+    <div class="scanline"></div>
+
+    <div class="container">
+        <div class="terminal-header">
+            <div class="dots">
+                <div class="dot"></div>
+                <div class="dot"></div>
+                <div class="dot"></div>
+            </div>
+            <div>HACK_TIMER.exe — /usr/local/bin</div>
+            <div class="status"><span class="blink"></span>ACTIVE</div>
+        </div>
+
+        <div class="hero">
+            <h1><span class="bracket">[</span><span class="main">HACK_TIMER</span><span class="bracket">]</span></h1>
+            <div class="tagline">PASSWORD_CRACK_SIMULATOR_v2.0<span class="cursor">_</span></div>
+            <div class="lock-stage">
+                <div class="lock" id="lock">🔒</div>
+            </div>
+        </div>
+
+        <div class="input-section" id="inputSection">
+            <div class="label">TARGET_PASSWORD</div>
+            <div class="input-wrap">
+                <input type="text" id="passwordInput" placeholder="masukin password lo disini..." autocomplete="off" spellcheck="false">
+                <button class="eye-btn" id="eyeBtn" title="hide/show">👁</button>
+            </div>
+            <div class="quick-row">
+                <button class="quick primary" onclick="generate(16)">⚡ GENERATE STRONG</button>
+                <button class="quick" onclick="setPassword('password')">password</button>
+                <button class="quick" onclick="setPassword('123456')">123456</button>
+                <button class="quick" onclick="setPassword('Melvern99')">Melvern99</button>
+                <button class="quick" onclick="setPassword('qwerty123!')">qwerty123!</button>
+                <button class="quick" onclick="setPassword('iloveyou')">iloveyou</button>
+            </div>
+        </div>
+
+        <div class="warning" id="warning">
+            <div class="warning-title">⚠ CRITICAL VULNERABILITY DETECTED</div>
+            <div class="warning-text" id="warningText"></div>
+        </div>
+
+        <div class="verdict" id="verdictCard">
+            <div class="verdict-bar"></div>
+            <div class="verdict-label">⏱ ESTIMATED CRACK TIME</div>
+            <div class="verdict-time" id="crackTime">—</div>
+            <div class="verdict-sub" id="crackSub">awaiting input...</div>
+            <div class="verdict-stamp" id="verdictStamp" style="display:none">WEAK</div>
+        </div>
+
+        <div class="terminal">
+            <div class="terminal-bar">
+                <span><span class="live-dot"></span>LIVE_BRUTE_FORCE_SIMULATION</span>
+                <span id="attemptCounter">0 attempts</span>
+            </div>
+            <div class="terminal-body" id="terminalBody">
+                <div class="term-line show"><span class="prompt">root@hack-timer:~$</span> waiting_for_target...</div>
+            </div>
+
+            <div class="crack-display" id="crackDisplay" style="display:none">
+                <div class="crack-target-label">⚡ DECRYPTING TARGET</div>
+                <div class="crack-target" id="crackTarget"></div>
+                <div class="crack-progress">PROGRESS: <span class="num" id="crackProgress">0%</span></div>
+            </div>
+        </div>
+
+        <div class="grid">
+            <div class="card">
+                <div class="card-title">📊 PASSWORD ANALYSIS</div>
+                <div class="stat-row"><span class="k">length</span><span class="v" id="pwLength">0 chars</span></div>
+                <div class="stat-row"><span class="k">char_pool</span><span class="v" id="poolSize">0</span></div>
+                <div class="stat-row"><span class="k">combinations</span><span class="v" id="combinations">0</span></div>
+                <div class="stat-row"><span class="k">entropy</span><span class="v yellow" id="entropy">0 bits</span></div>
+
+                <div class="pool-chips">
+                    <div class="chip" id="chip-lower">a-z<span class="num">26</span></div>
+                    <div class="chip" id="chip-upper">A-Z<span class="num">26</span></div>
+                    <div class="chip" id="chip-number">0-9<span class="num">10</span></div>
+                    <div class="chip" id="chip-symbol">!@#$%<span class="num">32</span></div>
+                </div>
+
+                <div class="formula-box" id="formula">
+                    <span class="pool">N</span><sup><span class="len">L</span></sup> ÷ <span class="speed">speed</span> = <span class="result">?</span>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">💻 ATTACKER PROFILE</div>
+                <div class="attackers">
+                    <div class="attacker" data-speed="1e9" onclick="setAttacker(this)">
+                        <div class="attacker-icon">🌐</div>
+                        <div class="attacker-name">BOTNET</div>
+                        <div class="attacker-speed">10⁹/s</div>
+                        <div class="attacker-hw">online attack</div>
+                    </div>
+                    <div class="attacker selected" data-speed="1e13" onclick="setAttacker(this)">
+                        <div class="attacker-icon">⚡</div>
+                        <div class="attacker-name">GPU CLUSTER</div>
+                        <div class="attacker-speed">10¹³/s</div>
+                        <div class="attacker-hw">8x RTX 4090</div>
+                    </div>
+                    <div class="attacker" data-speed="1e17" onclick="setAttacker(this)">
+                        <div class="attacker-icon">🛰</div>
+                        <div class="attacker-name">NSA-GRADE</div>
+                        <div class="attacker-speed">10¹⁷/s</div>
+                        <div class="attacker-hw">supercomputer</div>
+                    </div>
+                </div>
+
+                <div style="margin-top:18px;padding-top:14px;border-top:1px dashed #1a1a1a">
+                    <div class="card-title">🎯 SECURITY RATING</div>
+                    <div class="stat-row"><span class="k">vs Adobe 2013</span><span class="v" id="vsAdobe">—</span></div>
+                    <div class="stat-row"><span class="k">vs LinkedIn 2012</span><span class="v" id="vsLinkedIn">—</span></div>
+                    <div class="stat-row"><span class="k">in top-1000 leak</span><span class="v" id="vsLeak">—</span></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer">
+            BUILT BY <span class="accent">OPENCLAW</span> // ZERO HUMAN CODE // ONE COMMAND DEPLOY
+        </div>
+    </div>
+
+<script>
+// ===== Sound system (Web Audio) =====
+let audioCtx;
+function initAudio() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+}
+function beep(freq, dur=50, type='square', vol=0.05) {
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.value = vol;
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start();
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur/1000);
+    osc.stop(audioCtx.currentTime + dur/1000);
+}
+function alertSound() {
+    beep(880, 80, 'square', 0.04);
+    setTimeout(() => beep(440, 120, 'sawtooth', 0.04), 90);
+}
+function successSound() {
+    beep(523, 80, 'sine', 0.03);
+    setTimeout(() => beep(659, 80, 'sine', 0.03), 90);
+    setTimeout(() => beep(784, 120, 'sine', 0.03), 180);
+}
+
+// ===== Matrix bg =====
+const canvas = document.getElementById('matrix');
+const ctx = canvas.getContext('2d');
+function resize() { canvas.width = innerWidth; canvas.height = innerHeight; }
+resize();
+addEventListener('resize', resize);
+const matrixChars = '01アイウエオカキクケコサシスセソタチツテト$#@&';
+const drops = Array(Math.floor(canvas.width / 14)).fill(1);
+setInterval(() => {
+    ctx.fillStyle = 'rgba(0,0,0,0.05)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#ff003c';
+    ctx.font = '14px monospace';
+    drops.forEach((y, i) => {
+        ctx.fillText(matrixChars[Math.floor(Math.random()*matrixChars.length)], i*14, y*14);
+        drops[i] = (y*14 > canvas.height && Math.random() > 0.975) ? 0 : y+1;
+    });
+}, 60);
+
+// ===== Common passwords =====
+const COMMON = new Set([
+    'password','password123','password1','123456','12345','12345678','123456789',
+    'qwerty','qwerty123','admin','letmein','welcome','monkey','dragon','master',
+    'iloveyou','sunshine','princess','football','baseball','superman','batman',
+    'trustno1','passw0rd','abc123','111111','000000','123123','qazwsx','google'
+]);
+
+// ===== State =====
+let attackerSpeed = 1e13;
+let simTimer;
+let crackTimer;
+let lastCriticalState = null;
+
+// ===== Helpers =====
+function analyze(pw) {
+    const lower = /[a-z]/.test(pw);
+    const upper = /[A-Z]/.test(pw);
+    const number = /[0-9]/.test(pw);
+    const symbol = /[^a-zA-Z0-9]/.test(pw);
+    let pool = 0;
+    if (lower) pool += 26;
+    if (upper) pool += 26;
+    if (number) pool += 10;
+    if (symbol) pool += 32;
+    const len = pw.length;
+    const combos = len === 0 ? 0 : Math.pow(pool, len);
+    const entropy = len === 0 ? 0 : Math.log2(combos);
+    const seconds = combos / attackerSpeed / 2;
+    return { pool, len, combos, entropy, seconds, lower, upper, number, symbol };
+}
+
+function fmtNum(n) {
+    if (n === 0) return '0';
+    if (n < 1e3) return Math.floor(n).toString();
+    if (n < 1e6) return Math.floor(n).toLocaleString();
+    if (n < 1e9) return (n/1e6).toFixed(1) + 'M';
+    if (n < 1e12) return (n/1e9).toFixed(1) + 'B';
+    if (n < 1e15) return (n/1e12).toFixed(1) + 'T';
+    if (n < 1e18) return (n/1e15).toFixed(1) + 'Q';
+    return n.toExponential(2);
+}
+
+function fmtTime(s) {
+    if (s < 0.001) return { val: 'INSTANT', sub: '> faster than your blink reflex' };
+    if (s < 1) return { val: '< 1 detik', sub: '> bisa di-crack saat lo masih ngetik' };
+    if (s < 60) return { val: Math.ceil(s) + ' detik', sub: '> super lemah, ganti sekarang juga' };
+    if (s < 3600) return { val: Math.ceil(s/60) + ' menit', sub: '> kopi belum dingin, password udah jebol' };
+    if (s < 86400) return { val: Math.ceil(s/3600) + ' jam', sub: '> tidur sekali udah ke-hack' };
+    if (s < 86400*7) return { val: Math.ceil(s/86400) + ' hari', sub: '> masih bisa di-brute force seminggu' };
+    if (s < 86400*30) return { val: Math.ceil(s/86400) + ' hari', sub: '> lumayan, tapi serang lebih kuat masih jebol' };
+    if (s < 86400*365) return { val: Math.ceil(s/(86400*30)) + ' bulan', sub: '> butuh dedikasi serius buat crack' };
+    if (s < 86400*365*100) return { val: Math.ceil(s/(86400*365)) + ' tahun', sub: '> practically secure untuk hacker amatir' };
+    if (s < 86400*365*1e6) return { val: fmtNum(s/(86400*365)) + ' tahun', sub: '> nasa juga nyerah' };
+    if (s < 86400*365*1e9) return { val: fmtNum(s/(86400*365*1e6)) + ' juta thn', sub: '> aman secara matematis' };
+    if (s < 86400*365*1e12) return { val: fmtNum(s/(86400*365*1e9)) + ' milyar thn', sub: '> lebih lama dari umur bumi 🌍' };
+    return { val: fmtNum(s/(86400*365*1e12)) + ' triliun thn', sub: '> lebih lama dari umur alam semesta 🌌' };
+}
+
+function verdict(s) {
+    if (s < 1) return { color: '#ff003c', label: 'CRITICAL', stamp: 'HACKED' };
+    if (s < 86400) return { color: '#ff003c', label: 'WEAK', stamp: 'WEAK' };
+    if (s < 86400*365) return { color: '#ffd60a', label: 'MEDIUM', stamp: 'MEDIUM' };
+    if (s < 86400*365*1e6) return { color: '#00ff9d', label: 'STRONG', stamp: 'STRONG' };
+    return { color: '#3a86ff', label: 'BULLETPROOF', stamp: 'SECURE' };
+}
+
+// ===== Terminal output =====
+function termLog(html, instant=false) {
+    const body = document.getElementById('terminalBody');
+    const line = document.createElement('div');
+    line.className = 'term-line';
+    line.innerHTML = html;
+    body.appendChild(line);
+    requestAnimationFrame(() => line.classList.add('show'));
+    if (body.children.length > 8) body.removeChild(body.firstChild);
+}
+
+function clearTerm() {
+    document.getElementById('terminalBody').innerHTML = '';
+}
+
+// ===== Crack simulation =====
+function startCrackAnim(pw, seconds) {
+    clearInterval(crackTimer);
+    const display = document.getElementById('crackDisplay');
+    const target = document.getElementById('crackTarget');
+    const progress = document.getElementById('crackProgress');
+
+    if (!pw) {
+        display.style.display = 'none';
+        return;
+    }
+
+    display.style.display = 'block';
+    const chars = pw.split('');
+    target.innerHTML = chars.map(c => `<span class="ch">?</span>`).join('');
+    const spans = target.querySelectorAll('.ch');
+    const charset = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*';
+
+    // If WEAK enough, actually "solve" it character by character fast
+    const isWeak = seconds < 86400;
+    let solved = 0;
+    const totalChars = chars.length;
+    const solveDelay = isWeak ? 60 : 200; // weak = fast solve
+    let scrambleCount = 0;
+
+    crackTimer = setInterval(() => {
+        // Scramble unsolved chars
+        spans.forEach((sp, i) => {
+            if (!sp.classList.contains('solved')) {
+                sp.textContent = charset[Math.floor(Math.random()*charset.length)];
+            }
+        });
+        scrambleCount++;
+
+        // Solve next char
+        const solveEvery = isWeak ? 3 : 25;
+        if (scrambleCount % solveEvery === 0 && solved < totalChars) {
+            spans[solved].textContent = chars[solved];
+            spans[solved].classList.add('solved');
+            beep(800 + solved*50, 30, 'square', 0.02);
+            solved++;
+            progress.textContent = Math.floor((solved/totalChars)*100) + '%';
+            // Done = trigger break
+            if (solved === totalChars && isWeak) {
+                triggerCracked();
+            }
+        }
+        // If strong, never finish - just keep scrambling
+        if (!isWeak && solved >= Math.min(2, totalChars)) {
+            spans[1]?.classList.remove('solved');
+            spans[1] && (spans[1].textContent = charset[Math.floor(Math.random()*charset.length)]);
+        }
+    }, 70);
+}
+
+function triggerCracked() {
+    document.getElementById('lock').classList.add('cracked');
+    document.getElementById('lock').textContent = '🔓';
+    document.body.classList.add('danger-flash', 'shake');
+    setTimeout(() => document.body.classList.remove('danger-flash', 'shake'), 600);
+    alertSound();
+}
+
+// ===== Brute force counter =====
+function startBruteForce(pw) {
+    clearInterval(simTimer);
+    if (!pw) {
+        document.getElementById('attemptCounter').textContent = '0 attempts';
+        return;
+    }
+    let count = 0;
+    simTimer = setInterval(() => {
+        count += Math.floor(Math.random()*1e10) + 1e9;
+        document.getElementById('attemptCounter').textContent = fmtNum(count) + ' attempts';
+    }, 100);
+}
+
+// ===== Master update =====
+function update() {
+    const pw = document.getElementById('passwordInput').value;
+    const r = analyze(pw);
+    const t = fmtTime(r.seconds);
+    const v = verdict(r.seconds);
+
+    // Verdict card
+    const card = document.getElementById('verdictCard');
+    card.style.setProperty('--accent', v.color);
+    const timeEl = document.getElementById('crackTime');
+    timeEl.textContent = pw ? t.val : '—';
+    timeEl.classList.toggle('huge', t.val.length < 12);
+    document.getElementById('crackSub').textContent = pw ? t.sub : 'awaiting input...';
+
+    const stamp = document.getElementById('verdictStamp');
+    if (pw) {
+        stamp.style.display = 'inline-block';
+        stamp.textContent = v.stamp;
+        stamp.style.color = v.color;
+        stamp.style.borderColor = v.color;
+        stamp.style.boxShadow = `0 0 30px ${v.color}66`;
+    } else {
+        stamp.style.display = 'none';
+    }
+
+    // Glitch h1 if critical
+    const h1 = document.querySelector('h1');
+    h1.classList.toggle('glitch', r.seconds < 60 && pw.length > 0);
+
+    // Input section state
+    document.getElementById('inputSection').classList.toggle('live', !!pw);
+
+    // Warning
+    const warningEl = document.getElementById('warning');
+    const warningText = document.getElementById('warningText');
+    const lowered = pw.toLowerCase();
+    if (COMMON.has(lowered)) {
+        warningText.innerHTML = `<strong>"${pw}"</strong> ada di top 1000 password yg pernah bocor. Dictionary attack langsung tembus < 1 mili-detik. Setiap hacker punya list ini.`;
+        warningEl.classList.add('show');
+    } else if (pw.length > 0 && pw.length < 8) {
+        warningText.innerHTML = `Password cuma <strong>${pw.length} karakter</strong>. Sekuat apapun karakternya, brute-force selesai dalam hitungan detik. Minimum 12 karakter.`;
+        warningEl.classList.add('show');
+    } else {
+        warningEl.classList.remove('show');
+    }
+
+    // Chips
+    document.getElementById('chip-lower').classList.toggle('on', r.lower);
+    document.getElementById('chip-upper').classList.toggle('on', r.upper);
+    document.getElementById('chip-number').classList.toggle('on', r.number);
+    document.getElementById('chip-symbol').classList.toggle('on', r.symbol);
+
+    // Stats
+    document.getElementById('pwLength').textContent = r.len + ' chars';
+    document.getElementById('poolSize').textContent = r.pool + ' chars';
+    document.getElementById('combinations').textContent = r.len === 0 ? '0' : fmtNum(r.combos);
+    document.getElementById('entropy').textContent = Math.floor(r.entropy) + ' bits';
+
+    // Formula
+    document.getElementById('formula').innerHTML =
+        `<span class="pool">${r.pool}</span><sup><span class="len">${r.len}</span></sup> ÷ <span class="speed">${attackerSpeed.toExponential(0).replace('+','')}/s</span> = <span class="result">${t.val}</span>`;
+
+    // Vs breaches
+    if (pw) {
+        const adobeAvg = 4.5e9; // avg crack ~seconds
+        const linkedInAvg = 6.5e10;
+        document.getElementById('vsAdobe').textContent = r.combos < adobeAvg ? 'WEAKER ⚠' : 'STRONGER ✓';
+        document.getElementById('vsAdobe').className = 'v ' + (r.combos < adobeAvg ? 'red' : 'green');
+        document.getElementById('vsLinkedIn').textContent = r.combos < linkedInAvg ? 'WEAKER ⚠' : 'STRONGER ✓';
+        document.getElementById('vsLinkedIn').className = 'v ' + (r.combos < linkedInAvg ? 'red' : 'green');
+        const inLeak = COMMON.has(lowered);
+        document.getElementById('vsLeak').textContent = inLeak ? 'YES — DROP IT' : 'NO ✓';
+        document.getElementById('vsLeak').className = 'v ' + (inLeak ? 'red' : 'green');
+    } else {
+        ['vsAdobe','vsLinkedIn','vsLeak'].forEach(id => {
+            document.getElementById(id).textContent = '—';
+            document.getElementById(id).className = 'v';
+        });
+    }
+
+    // Terminal log on significant change
+    const criticalState = pw ? v.label : null;
+    if (criticalState !== lastCriticalState) {
+        if (pw) {
+            clearTerm();
+            termLog(`<span class="prompt">root@hack-timer:~$</span> target_loaded: <span class="info">${pw.length} chars</span>`);
+            setTimeout(() => termLog(`<span class="prompt">root@hack-timer:~$</span> charset_size: <span class="info">${r.pool}</span> | combinations: <span class="info">${fmtNum(r.combos)}</span>`), 100);
+            setTimeout(() => termLog(`<span class="prompt">root@hack-timer:~$</span> attacker_speed: <span class="info">${attackerSpeed.toExponential(0)} hashes/sec</span>`), 200);
+            setTimeout(() => {
+                if (v.label === 'CRITICAL' || v.label === 'WEAK') {
+                    termLog(`<span class="prompt">root@hack-timer:~$</span> <span class="fail">[ALERT] vulnerability_score: HIGH — initiating brute_force...</span>`);
+                } else if (v.label === 'BULLETPROOF') {
+                    termLog(`<span class="prompt">root@hack-timer:~$</span> <span class="ok">[OK] entropy_check_passed — abort_recommended</span>`);
+                    if (lastCriticalState !== 'BULLETPROOF') successSound();
+                } else {
+                    termLog(`<span class="prompt">root@hack-timer:~$</span> <span class="info">[INFO] medium_strength — attack_feasible</span>`);
+                }
+            }, 300);
+        }
+        lastCriticalState = criticalState;
+    }
+
+    // Crack animation
+    startCrackAnim(pw, r.seconds);
+    // Brute force counter
+    startBruteForce(pw);
+
+    // Reset lock if not weak
+    if (r.seconds > 86400 || !pw) {
+        document.getElementById('lock').classList.remove('cracked');
+        document.getElementById('lock').textContent = '🔒';
+    }
+}
+
+// ===== Generate =====
+function generate(length) {
+    const upper = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    const lower = 'abcdefghijklmnopqrstuvwxyz';
+    const nums = '0123456789';
+    const special = '!@#$%^&*()_+-=[]{}|;:,.<>?';
+    const all = upper + lower + nums + special;
+    let pw = upper[Math.floor(Math.random()*upper.length)]
+           + lower[Math.floor(Math.random()*lower.length)]
+           + nums[Math.floor(Math.random()*nums.length)]
+           + special[Math.floor(Math.random()*special.length)];
+    for (let i = 4; i < length; i++) pw += all[Math.floor(Math.random()*all.length)];
+    pw = pw.split('').sort(() => Math.random()-0.5).join('');
+    setPassword(pw);
+}
+
+function setPassword(pw) {
+    initAudio();
+    const input = document.getElementById('passwordInput');
+    input.value = pw;
+    input.focus();
+    gsap.from(input, { scale: 0.97, duration: 0.2, ease: 'back.out' });
+    update();
+}
+
+function setAttacker(el) {
+    initAudio();
+    beep(440, 30, 'square', 0.02);
+    document.querySelectorAll('.attacker').forEach(a => a.classList.remove('selected'));
+    el.classList.add('selected');
+    attackerSpeed = parseFloat(el.dataset.speed);
+    lastCriticalState = null;
+    update();
+}
+
+// ===== Events =====
+document.getElementById('passwordInput').addEventListener('input', () => {
+    initAudio();
+    beep(1200 + Math.random()*400, 15, 'square', 0.01);
+    update();
+});
+document.getElementById('eyeBtn').addEventListener('click', () => {
+    const input = document.getElementById('passwordInput');
+    input.type = input.type === 'text' ? 'password' : 'text';
+});
+
+// ===== Init =====
+setTimeout(() => setPassword('password123'), 200);
+</script>
+</body>
+</html>
